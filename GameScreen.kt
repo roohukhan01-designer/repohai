@@ -63,7 +63,7 @@ fun GameScreen(vm: GameViewModel, onExit: () -> Unit) {
                 SeatRow(ui, PlayerColor.BLUE, PlayerColor.YELLOW, Modifier.width(side))
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.height(26.dp), contentAlignment = Alignment.Center) {
-                    AnimatedVisibility(ui.banner != null, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
+                    androidx.compose.animation.AnimatedVisibility(visible = ui.banner != null, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
                         Text(ui.banner ?: "", color = Palette.accent, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     }
                 }
