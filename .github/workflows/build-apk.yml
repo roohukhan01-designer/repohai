@@ -1,0 +1,85 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build LUDO NIGHT APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Assemble Android project from repository sources
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p app/src/main/java/com/roohu/ludonight/engine
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/mipmap-anydpi-v26
+          mkdir -p app/src/test/java/com/roohu/ludonight/engine
+
+          # Keep the existing Kotlin source files; place them according to
+          # their declared package and keep engine tests in the test source set.
+          for file in ./*.kt; do
+            [ -f "$file" ] || continue
+            name="$(basename "$file")"
+            package_line="$(grep -m1 '^package ' "$file" || true)"
+
+            if [[ "$name" == *Test.kt || "$name" == "TestSupport.kt" ]]; then
+              cp "$file" app/src/test/java/com/roohu/ludonight/engine/
+            elif [[ "$package_line" == *"com.roohu.ludonight.engine"* ]]; then
+              cp "$file" app/src/main/java/com/roohu/ludonight/engine/
+            elif [[ "$package_line" == *"com.roohu.ludonight"* ]]; then
+              cp "$file" app/src/main/java/com/roohu/ludonight/
+            else
+              echo "Cannot determine Kotlin package for $file"
+              exit 1
+            fi
+          done
+
+          cp AndroidManifest.xml app/src/main/AndroidManifest.xml
+          cp colors.xml app/src/main/res/values/colors.xml
+          cp strings.xml app/src/main/res/values/strings.xml
+          cp themes.xml app/src/main/res/values/themes.xml
+          cp ic_launcher_foreground.xml app/src/main/res/drawable/ic_launcher_foreground.xml
+          cp ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          cp ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+
+          cp build.gradle-1.kts app/build.gradle.kts
+
+          test -s app/src/main/java/com/roohu/ludonight/MainActivity.kt
+          test -s app/src/main/java/com/roohu/ludonight/engine/LudoEngine.kt
+          test -s app/build.gradle.kts
+
+      - name: Build debug APK and run unit tests
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LUDO-NIGHT-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
